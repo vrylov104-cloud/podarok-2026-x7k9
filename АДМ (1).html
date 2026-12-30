@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+ <meta charset="UTF-8" />
+ <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+ <title>ИИ-Админка (полное управление) — Вова &amp; Даша</title>
+ <style>
+ * { box-sizing: border-box; margin: 0; padding: 0; }
+ body {
+ font-family: system-ui, -apple-system, sans-serif;
+ background: #121216;
+ color: #f4f4f5;
+ min-height: 100vh;
+ padding: 18px 14px 60px;
+ display: flex;
+ justify-content: center;
+ }
+ .wrap {
+ width: 100%;
+ max-width: 560px;
+ display: flex;
+ flex-direction: column;
+ gap: 14px;
+ }
+ .card {
+ background: #1e1e24;
+ border: 1px solid #2e2e36;
+ border-radius: 18px;
+ padding: 16px 18px;
+ box-shadow: 0 12px 30px rgba(0,0,0,0.35);
+ }
+ h1 {
+ font-size: 19px;
+ display: flex;
+ align-items: center;
+ justify-content: space-between;
+ margin-bottom: 4px;
+ }
+ h2 { font-size: 15px; margin-bottom: 8px; color: #f9a8d4; }
+ .sub { font-size: 12px; color: #a1a1aa; line-height: 1.4; margin-bottom: 10px; }
+ label { display: block; font-size: 12px; color: #a1a1aa; margin-bottom: 5px; }
+ input, textarea, select {
+ width: 100%;
+ padding: 10px 12px;
+ border-radius: 10px;
+ border: 1px solid #3f3f46;
+ background: #27272a;
+ color: #fff;
+ font-size: 14px;
+ outline: none;
+ font-family: inherit;
+ }
+ input:focus, textarea:focus { border-color: #ec4899; }
+ .row { display: flex; gap: 8px; }
+ .btn {
+ padding: 10px 14px;
+ border-radius: 10px;
+ border: none;
+ font-size: 14px;
+ font-weight: 600;
+ cursor: pointer;
+ transition: transform 0.1s, opacity 0.2s;
+ }
+ .btn:active { transform: scale(0.97); }
+ .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+ .btn-primary { background: #ec4899; color: #fff; width: 100%; margin-top: 8px; }
+ .btn-secondary { background: #3f3f46; color: #e4e4e7; white-space: nowrap; }
+ .btn-success { background: #10b981; color: #fff; }
+ .btn-danger { background: #ef4444; color: #fff; }
+ .status { font-size: 12px; margin-top: 6px; min-height: 16px; }
+ .badge {
+ font-size: 11px;
+ background: #27272a;
+ color: #4ade80;
+ padding: 3px 8px;
+ border-radius: 999px;
+ border: 1px solid #3f3f46;
+ }
+ .chips {
+ display: flex;
+ flex-wrap: wrap;
+ gap: 6px;
+ margin-bottom: 10px;
+ }
+ .chip {
+ background: #27272a;
+ border: 1px solid #3f3f46;
+ color: #e4e4e7;
+ font-size: 12px;
+ padding: 5px 10px;
+ border-radius: 999px;
+ cursor: pointer;
+ }
+ .chip:hover { border-color: #ec4899; color: #fff; }
+ .plan-box {
+ margin-top: 10px;
+ padding: 12px;
+ border-radius: 12px;
+ background: #141418;
+ border: 1px solid #ec4899;
+ display: none;
+ }
+ .plan-summary {
+ font-size: 13px;
+ color: #f4f4f5;
+ margin-bottom: 8px;
+ line-height: 1.4;
+ }
+ pre {
+ background: #27272a;
+ padding: 10px;
+ border-radius: 8px;
+ font-size: 11px;
+ color: #a1a1aa;
+ overflow-x: auto;
+ max-height: 180px;
+ margin-bottom: 8px;
+ }
+ .state-grid {
+ display: grid;
+ grid-template-columns: repeat(2, 1fr);
+ gap: 8px;
+ font-size: 12px;
+ }
+ .state-item {
+ background: #27272a;
+ padding: 8px 10px;
+ border-radius: 10px;
+ color: #d4d4d8;
+ }
+ .state-item b { color: #f9a8d4; }
+ </style>
+</head>
+<body>
+ <div class="wrap">
+ <div class="card">
+ <h1>
+ 🤖 ИИ-Пульт сайта
+ <span class="badge" id="fb-status">Firebase...</span>
+ </h1>
+ <p class="sub">
+ Напиши любую задачу обычными словами — ИИ сам подготовит и применит изменения в Firebase <code>vova-dasha</code> (купоны, рулетка, записки, история/даты, письмо, баннер, тема, стили и свои HTML-блоки).
+ </p>
+ <label for="gemini-api-key">Мой Gemini API-ключ (хранится только в этом браузере)</label>
+ <div class="row">
+ <input type="password" id="gemini-api-key" placeholder="Вставь ключ AIza..." />
+ <button class="btn btn-secondary" id="save-key-btn">Сохранить</button>
+ </div>
+ <div class="status" id="key-status"></div>
+ </div>
+
+ <!-- Главный чат управления -->
+ <div class="card">
+ <h2>✨ Что изменить или добавить на сайте?</h2>
+ <div class="chips">
+ <span class="chip" data-p="Добавь купон на бесплатный любой бальзам">🎟️ +Купон</span>
+ <span class="chip" data-p="Добавь в рулетку: Вечер с настолками и пиццей">🎡 +В рулетку</span>
+ <span class="chip" data-p="Добавь в баночку нежности новую тёплую записку про Дашу">🫙 +Записка</span>
+ <span class="chip" data-p="Поменяй дату венчания в истории на 11 февраля 2026">🗓️ История</span>
+ <span class="chip" data-p="Повесь сверху баннер: Даша, ты у меня самая лучшая! ❤️">📣 Баннер</span>
+ <span class="chip" data-p="Переключи сайт в тему Новогодний вечер">🌙 Тема</span>
+ <span class="chip" data-p="Сделай заголовки на сайте чуть ярче и добавь лёгкое свечение (через CSS)">🎨 Стиль CSS</span>
+ </div>
+ <textarea id="ai-prompt" rows="3" placeholder="Например: Поменяй дату венчания в истории на ..., добавь купон на массаж или поменяй текст баннера"></textarea>
+ <button class="btn btn-primary" id="ask-ai-btn">⚡ Выполнить через ИИ</button>
+ <div class="status" id="ai-status"></div>
+
+ <div class="plan-box" id="plan-box">
+ <div class="plan-summary" id="plan-summary"></div>
+ <pre id="plan-json"></pre>
+ <div class="row">
+ <button class="btn btn-success" id="apply-plan-btn" style="flex:1;">✅ Применить на сайт</button>
+ <button class="btn btn-secondary" id="cancel-plan-btn">Отмена</button>
+ </div>
+ </div>
+ </div>
+
+ <!-- Текущее состояние сайта -->
+ <div class="card">
+ <h2>📊 Текущее состояние сайта</h2>
+ <div class="state-grid" id="state-grid">
+ <div class="state-item">Загрузка из Firebase...</div>
+ </div>
+ <div class="row" style="margin-top:10px;">
+ <button class="btn btn-secondary" id="clear-banner-btn" style="flex:1; font-size:12px;">Убрать баннер</button>
+ <button class="btn btn-secondary" id="clear-css-btn" style="flex:1; font-size:12px;">Сбросить CSS</button>
+ <button class="btn btn-secondary" id="clear-html-btn" style="flex:1; font-size:12px;">Убрать HTML-блок</button>
+ </div>
+ </div>
+ </div>
+
+ <script type="module">
+ import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+ import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
+
+ const firebaseConfig = {
+ apiKey: "AIzaSyCf98SeWxzkh-3YRBwm58xDvN8Ir6ZofjE",
+ authDomain: "vova-dasha.firebaseapp.com",
+ databaseURL: "https://vova-dasha-default-rtdb.firebaseio.com",
+ projectId: "vova-dasha",
+ storageBucket: "vova-dasha.firebasestorage.app",
+ messagingSenderId: "945548551281",
+ appId: "1:945548551281:web:dbf91b11d205b52f9427d0",
+ measurementId: "G-S5Z4ZL700W"
+ };
+
+ const app = initializeApp(firebaseConfig);
+ const db = getDatabase(app);
+ const fbStatus = document.getElementById('fb-status');
+
+ const siteState = {
+ vd_coupon_list: [],
+ vd_wheel: [],
+ vd_notes: [],
+ vd_timeline: [],
+ vd_letter: '',
+ vd_theme: 'day',
+ vd_kisses: 0,
+ vd_tina: 0,
+ vd_nes: 0,
+ vd_water: 40,
+ vd_custom_banner: '',
+ vd_custom_css: '',
+ vd_custom_html: ''
+ };
+
+ const stateKeys = Object.keys(siteState);
+
+ function renderState() {
+ const g = document.getElementById('state-grid');
+ g.innerHTML = `
+ <div class="state-item">🎟️ Купонов: <b>${Array.isArray(siteState.vd_coupon_list) ? siteState.vd_coupon_list.length : 0}</b></div>
+ <div class="state-item">🎡 Рулетка: <b>${Array.isArray(siteState.vd_wheel) ? siteState.vd_wheel.length : 0}</b></div>
+ <div class="state-item">🫙 Записок: <b>${Array.isArray(siteState.vd_notes) ? siteState.vd_notes.length : 0}</b></div>
+ <div class="state-item">🗓️ Событий истории: <b>${Array.isArray(siteState.vd_timeline) ? siteState.vd_timeline.length : 0}</b></div>
+ <div class="state-item">🌙 Тема: <b>${siteState.vd_theme === 'evening' ? 'Вечер' : 'День'}</b></div>
+ <div class="state-item">💋 Поцелуев: <b>${siteState.vd_kisses || 0}</b></div>
+ <div class="state-item">📣 Баннер: <b>${siteState.vd_custom_banner ? 'Вкл' : 'Выкл'}</b></div>
+ <div class="state-item">🎨 Свой CSS: <b>${siteState.vd_custom_css ? 'Есть' : 'Нет'}</b></div>
+ <div class="state-item">🧩 HTML-блок: <b>${siteState.vd_custom_html ? 'Есть' : 'Нет'}</b></div>
+ `;
+ }
+
+ stateKeys.forEach((key) => {
+ onValue(ref(db, 'shared/' + key), (snap) => {
+ fbStatus.textContent = 'Firebase ✓';
+ fbStatus.style.color = '#4ade80';
+ if (snap.exists()) {
+ siteState[key] = snap.val();
+ }
+ renderState();
+ });
+ });
+
+ // Быстрые чипы
+ document.querySelectorAll('.chip').forEach((ch) => {
+ ch.addEventListener('click', () => {
+ document.getElementById('ai-prompt').value = ch.dataset.p;
+ });
+ });
+
+ // API-ключ Gemini
+ const STORAGE_KEY = 'my_gemini_api_key';
+ const keyInput = document.getElementById('gemini-api-key');
+ const keyStatus = document.getElementById('key-status');
+ const savedKey = localStorage.getItem(STORAGE_KEY) || '';
+ keyInput.value = savedKey;
+ keyStatus.style.color = savedKey ? '#4ade80' : '#a1a1aa';
+ keyStatus.textContent = savedKey ? 'Ключ загружен из браузера ✓' : 'Ключ ещё не сохранён';
+
+ document.getElementById('save-key-btn').addEventListener('click', () => {
+ const val = keyInput.value.trim();
+ if (!val) {
+ localStorage.removeItem(STORAGE_KEY);
+ keyStatus.textContent = 'Ключ удалён.';
+ return;
+ }
+ localStorage.setItem(STORAGE_KEY, val);
+ keyStatus.style.color = '#4ade80';
+ keyStatus.textContent = 'Ключ сохранён локально ✓';
+ });
+
+ // Кнопки быстрой очистки
+ document.getElementById('clear-banner-btn').addEventListener('click', () => set(ref(db, 'shared/vd_custom_banner'), ''));
+ document.getElementById('clear-css-btn').addEventListener('click', () => set(ref(db, 'shared/vd_custom_css'), ''));
+ document.getElementById('clear-html-btn').addEventListener('click', () => set(ref(db, 'shared/vd_custom_html'), ''));
+
+ // Генерация плана изменений через Gemini
+ let pendingActions = null;
+ const askBtn = document.getElementById('ask-ai-btn');
+ const aiStatus = document.getElementById('ai-status');
+ const planBox = document.getElementById('plan-box');
+ const planSummary = document.getElementById('plan-summary');
+ const planJson = document.getElementById('plan-json');
+
+ askBtn.addEventListener('click', async () => {
+ const apiKey = localStorage.getItem(STORAGE_KEY);
+ const userPrompt = document.getElementById('ai-prompt').value.trim();
+ if (!apiKey) {
+ aiStatus.style.color = '#f87171';
+ aiStatus.textContent = 'Сначала сохрани Gemini API-ключ выше!';
+ return;
+ }
+ if (!userPrompt) return;
+
+ askBtn.disabled = true;
+ askBtn.textContent = 'Думаю...';
+ aiStatus.textContent = '';
+ planBox.style.display = 'none';
+
+ const systemPrompt = `Ты — ИИ-администратор личного сайта-подарка "Вова & Даша", работающего через Firebase Realtime Database.
+Твоя задача: перевести просьбу пользователя в JSON-план изменений.
+ОТВЕЧАЙ ТОЛЬКО ЧИСТЫМ JSON (без markdown-блоков и без лишнего текста) в формате:
+{
+ "summary": "Краткое описание на русском, что будет сделано",
+ "updates": {
+ "ключ_из_списка": новое_значение
+ }
+}
+Доступные ключи в updates:
+- "vd_coupon_list": массив строк (скретч-купоны). Текущий: ${JSON.stringify(siteState.vd_coupon_list)}
+- "vd_wheel": массив строк (варианты рулетки). Текущий: ${JSON.stringify(siteState.vd_wheel)}
+- "vd_notes": массив строк (записки в баночке нежности). Текущий: ${JSON.stringify(siteState.vd_notes)}
+- "vd_timeline": массив объектов { "date": "11 февраля 2025", "iso": "2025-02-11T00:00:00+04:00", "title": "Название события", "text": "Описание" } (таймлайн / наша семейная история, включая дату венчания, знакомства, свадьбы и т.д.). Текущий: ${JSON.stringify(siteState.vd_timeline)}
+- "vd_letter": строка (текст секретного письма в конверте).
+- "vd_theme": "day" или "evening" (Уютный день / Новогодний вечер).
+- "vd_kisses", "vd_tina", "vd_nes", "vd_water": числа (счётчики поцелуев, вкусняшек Тине, поглаживаний Несквику, влажность цветов 0-100).
+- "vd_custom_banner": строка (текст яркого баннера в самом верху сайта; пустая строка скрывает баннер).
+- "vd_custom_css": строка (любой дополнительный CSS-код, который применится на сайте, например цвета, свечение, размеры, анимации).
+- "vd_custom_html": строка (любой дополнительный HTML-блок, который появится внизу сайта перед футером, например карточка, мини-игра, поздравление).
+
+Если нужно ДОБАВИТЬ элемент в массив (купон, рулетку, записку, событие истории), обязательно включи ВСЕ старые элементы из текущего массива + новые!
+Если нужно изменить событие в "vd_timeline", сохрани остальные события, а в нужном обнови "date", "iso" (в формате YYYY-MM-DDT00:00:00+04:00), "title" и/или "text".`;
+
+ try {
+ const res = await fetch(
+ `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`,
+ {
+ method: 'POST',
+ headers: { 'Content-Type': 'application/json' },
+ body: JSON.stringify({
+ systemInstruction: { parts: [{ text: systemPrompt }] },
+ contents: [{ parts: [{ text: userPrompt }] }],
+ generationConfig: { responseMimeType: "application/json" }
+ })
+ }
+ );
+ const data = await res.json();
+ if (!res.ok) throw new Error(data.error?.message || 'Ошибка Gemini API');
+ const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+ const parsed = JSON.parse(raw.replace(/^\`\`\`json|\`\`\`$/g, '').trim());
+ if (!parsed.updates || typeof parsed.updates !== 'object') {
+ throw new Error('ИИ не вернул объект updates');
+ }
+ pendingActions = parsed.updates;
+ planSummary.textContent = '✨ План: ' + (parsed.summary || 'Обновление сайта');
+ planJson.textContent = JSON.stringify(parsed.updates, null, 2);
+ planBox.style.display = 'block';
+ aiStatus.style.color = '#4ade80';
+ aiStatus.textContent = 'Готово! Проверь план и нажми «Применить на сайт».';
+ } catch (err) {
+ aiStatus.style.color = '#f87171';
+ aiStatus.textContent = 'Ошибка: ' + err.message;
+ } finally {
+ askBtn.disabled = false;
+ askBtn.textContent = '⚡ Выполнить через ИИ';
+ }
+ });
+
+ document.getElementById('apply-plan-btn').addEventListener('click', async () => {
+ if (!pendingActions) return;
+ try {
+ for (const [key, val] of Object.entries(pendingActions)) {
+ await set(ref(db, 'shared/' + key), val);
+ }
+ planBox.style.display = 'none';
+ document.getElementById('ai-prompt').value = '';
+ pendingActions = null;
+ aiStatus.style.color = '#4ade80';
+ aiStatus.textContent = '✅ Изменения применены на сайт в реальном времени!';
+ } catch (err) {
+ aiStatus.style.color = '#f87171';
+ aiStatus.textContent = 'Ошибка записи в Firebase: ' + err.message;
+ }
+ });
+
+ document.getElementById('cancel-plan-btn').addEventListener('click', () => {
+ planBox.style.display = 'none';
+ pendingActions = null;
+ });
+ </script>
+</body>
+</html>
